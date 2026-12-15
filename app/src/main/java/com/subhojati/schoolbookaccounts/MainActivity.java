@@ -1,20 +1,12 @@
 package com.subhojati.schoolbookaccounts;
 
-import android.content.Context;
-import android.net.Uri;
 import android.os.Bundle;
-import android.print.PrintAttributes;
-import android.print.PrintDocumentAdapter;
-import android.print.PrintManager;
-import android.webkit.JavascriptInterface;
-import android.webkit.WebResourceRequest;
-import android.webkit.WebResourceResponse;
+import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
-
+import androidx.activity.OnBackPressedCallback;
 import androidx.appcompat.app.AppCompatActivity;
-import androidx.webkit.WebViewAssetLoader;
 
 public class MainActivity extends AppCompatActivity {
 
@@ -30,56 +22,23 @@ public class MainActivity extends AppCompatActivity {
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
-        settings.setDatabaseEnabled(true);
         settings.setAllowFileAccess(true);
-        settings.setLoadWithOverviewMode(true);
-        settings.setUseWideViewPort(true);
+        settings.setDatabaseEnabled(true);
 
-        // Serve local assets over HTTPS origin (https://appassets.androidplatform.net/assets/)
-        // so ES Modules and Firebase Cloud Sync work without CORS/file:// errors.
-        final WebViewAssetLoader assetLoader = new WebViewAssetLoader.Builder()
-                .addPathHandler("/assets/", new WebViewAssetLoader.AssetsPathHandler(this))
-                .build();
+        webView.setWebViewClient(new WebViewClient());
+        webView.setWebChromeClient(new WebChromeClient());
 
-        webView.setWebViewClient(new WebViewClient() {
+        webView.loadUrl("file:///android_asset/index.html");
+
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override
-            public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
-                return assetLoader.shouldInterceptRequest(request.getUrl());
-            }
-
-            @Override
-            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
-                Uri uri = request.getUrl();
-                if ("appassets.androidplatform.net".equals(uri.getHost())) {
-                    return false;
+            public void handleOnBackPressed() {
+                if (webView.canGoBack()) {
+                    webView.goBack();
+                } else {
+                    finish();
                 }
-                return false;
             }
         });
-
-        webView.addJavascriptInterface(new AndroidBridge(), "AndroidBridge");
-        webView.loadUrl("https://appassets.androidplatform.net/assets/index.html");
-    }
-
-    public class AndroidBridge {
-        @JavascriptInterface
-        public void printPage() {
-            runOnUiThread(() -> {
-                PrintManager printManager = (PrintManager) getSystemService(Context.PRINT_SERVICE);
-                if (printManager != null) {
-                    PrintDocumentAdapter adapter = webView.createPrintDocumentAdapter("SchoolBookAccounts_DailySheet");
-                    printManager.print("School Book Accounts - Daily Sheet", adapter, new PrintAttributes.Builder().build());
-                }
-            });
-        }
-    }
-
-    @Override
-    public void onBackPressed() {
-        if (webView != null && webView.canGoBack()) {
-            webView.goBack();
-        } else {
-            super.onBackPressed();
-        }
     }
 }
